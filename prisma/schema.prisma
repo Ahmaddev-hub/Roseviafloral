@@ -1,0 +1,441 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+/// Postgres on Neon, the same as Bellabare. On Vercel, the Neon integration fills both URLs in.
+/// DATABASE_URL is the pooled connection the site uses; DATABASE_URL_UNPOOLED is the direct one
+/// that `prisma db push` needs to change tables.
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+/// Customers and staff share one table. role: SUPERADMIN | ADMIN | EMPLOYEE | CUSTOMER
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  phone          String    @default("")
+  password       String
+  role           String    @default("CUSTOMER")
+  isActive       Boolean   @default(true)
+  isVerified     Boolean   @default(false)
+  /// Bumped on password change / deactivation so old sessions stop working
+  tokenVersion   Int       @default(0)
+  otpHash        String?
+  otpExpiresAt   DateTime?
+  otpAttempts    Int       @default(0)
+  otpSentAt      DateTime?
+  resetHash      String?
+  resetExpiresAt DateTime?
+  address        String    @default("")
+  city           String    @default("")
+  postalCode     String    @default("")
+  lastLoginAt    DateTime?
+  createdById    String?
+  /// Super admins only: set by another owner in an emergency, cleared when this person resets their password
+  frozenAt       DateTime?
+  frozenById     String?
+  /// Super admin invited from the Team page who hasn't set a password yet
+  invitedAt      DateTime?
+  orders         Order[]
+  reviews        Review[]
+  savedBag       SavedBag?
+  sessions       Session[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([role])
+}
+
+/// One row per signed-in browser. Signing out deletes it, so a copied cookie stops working too
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // admin | customer
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// A sign-up waiting for its emailed code. Belongs to the browser that started it, and becomes an account only once confirmed
+model PendingSignup {
+  id            String    @id // hash of a random value in that browser's cookie
+  email         String
+  name          String
+  phone         String    @default("")
+  password      String
+  codeHash      String? // empty when no code was sent, for example because the email already has an account
+  codeExpiresAt DateTime?
+  attempts      Int       @default(0)
+  expiresAt     DateTime
+
+  @@index([expiresAt])
+}
+
+/// A staff sign-in waiting for its emailed code. Belongs to the browser that entered the password
+model AdminCode {
+  id        String   @id // hash of a random value in that browser's cookie
+  userId    String
+  codeHash  String
+  attempts  Int      @default(0)
+  sentAt    DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String    @default("")
+  image       String    @default("")
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  showInMenu  Boolean   @default(true)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+}
+
+model Product {
+  id            String         @id @default(cuid())
+  name          String
+  slug          String         @unique
+  description   String         @default("")
+  details       String         @default("")
+  price         Int
+  compareAt     Int?
+  costPrice     Int            @default(0)
+  sku           String         @default("")
+  stock         Int            @default(0)
+  sizes         String         @default("")
+  colors        String         @default("[]")
+  images        String         @default("[]")
+  featured      Boolean        @default(false)
+  active        Boolean        @default(true)
+  rating        Float          @default(0)
+  numReviews    Int            @default(0)
+  categoryId    String
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems    OrderItem[]
+  reviews       Review[]
+  purchaseItems PurchaseItem[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([active, categoryId])
+}
+
+/// Attempt counters shared by every server. Keys are hashed, so no emails or IP addresses are stored.
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  rating    Int
+  title     String   @default("")
+  comment   String
+  verified  Boolean  @default(false)
+  approved  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([productId, approved])
+}
+
+/// Guest + registered buyers (keyed by email) for order history and CRM
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  phone     String   @default("")
+  city      String   @default("")
+  orders    Order[]
+  createdAt DateTime @default(now())
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  number         Int         @unique
+  customerId     String
+  customer       Customer    @relation(fields: [customerId], references: [id])
+  userId         String?
+  user           User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name           String
+  email          String
+  phone          String
+  address        String
+  city           String
+  postalCode     String      @default("")
+  notes          String      @default("")
+  subtotal       Int
+  discount       Int         @default(0)
+  couponCode     String      @default("")
+  shipping       Int
+  total          Int
+  costTotal      Int         @default(0)
+  status         String      @default("PENDING") // PENDING | CONFIRMED | SHIPPED | DELIVERED | CANCELLED
+  cancelReason   String      @default("") // Why it was cancelled, shown to the customer in the email and on the tracking page
+  cancelledAt    DateTime?
+  payment        String      @default("COD")
+  isPaid         Boolean     @default(false)
+  paidAt         DateTime?
+  receiptSentAt  DateTime?
+  refundAmount   Int         @default(0)
+  refundedAt     DateTime?
+  deliveredAt    DateTime?
+  reviewAskedAt  DateTime?
+  courierName    String      @default("")
+  trackingNumber String      @default("")
+  courierUrl     String      @default("")
+  source         String      @default("WEB") // WEB | MANUAL
+  items          OrderItem[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name      String
+  image     String   @default("")
+  size      String   @default("")
+  color     String   @default("")
+  price     Int
+  costPrice Int      @default(0)
+  quantity  Int
+}
+
+model Coupon {
+  id               String    @id @default(cuid())
+  code             String    @unique
+  description      String    @default("")
+  type             String    @default("PERCENTAGE") // PERCENTAGE | FIXED | FREE_SHIPPING
+  value            Int       @default(0)
+  minOrder         Int       @default(0)
+  maxDiscount      Int       @default(0) // 0 = no cap (percentage only)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  isActive         Boolean   @default(true)
+  isPublic         Boolean   @default(false)
+  perCustomerLimit Int       @default(1) // 0 = unlimited
+  usageLimit       Int       @default(0) // 0 = unlimited
+  usedCount        Int       @default(0)
+  createdAt        DateTime  @default(now())
+}
+
+model SupportMessage {
+  id        String        @id @default(cuid())
+  name      String
+  email     String
+  phone     String        @default("")
+  subject   String
+  message   String
+  orderRef  String        @default("")
+  status    String        @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED | CLOSED
+  notes     SupportNote[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+/// Only whether a signed-in customer left something in their bag, not what
+model SavedBag {
+  userId     String    @id
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hash       String
+  count      Int
+  changedAt  DateTime
+  remindedAt DateTime?
+}
+
+/// Addresses that asked for no review requests or bag reminders
+model EmailOptOut {
+  email     String   @id
+  createdAt DateTime @default(now())
+}
+
+model SupportNote {
+  id        String         @id @default(cuid())
+  messageId String
+  message   SupportMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  author    String
+  note      String
+  isReply   Boolean        @default(false) // emailed to the customer
+  createdAt DateTime       @default(now())
+}
+
+model Account {
+  id               String            @id @default(cuid())
+  name             String
+  type             String            @default("BANK") // CASH | BANK | WALLET
+  bankName         String            @default("")
+  accountNumber    String            @default("")
+  balance          Int               @default(0)
+  isDefault        Boolean           @default(false)
+  expenses         Expense[]
+  investments      Investment[]
+  supplierPayments SupplierPayment[]
+  profitPayouts    ProfitPayout[]
+  createdAt        DateTime          @default(now())
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  title     String
+  amount    Int
+  category  String   @default("Other")
+  recipient String   @default("")
+  notes     String   @default("")
+  date      DateTime @default(now())
+  accountId String?
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  loggedBy  String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model Partner {
+  id               String            @id @default(cuid())
+  name             String
+  email            String            @default("")
+  splitPct         Float             @default(50) // used by CUSTOM split model
+  investments      Investment[]
+  payouts          ProfitPayout[]
+  supplierPayments SupplierPayment[]
+  /// Settled and left the business: kept for history, no longer in the profit split
+  leftAt           DateTime?
+  /// Their share of profit when they settled, so it isn't shared out again to the partners who stay
+  settledProfit    Int               @default(0)
+  /// The super admin login that belongs to this partner
+  /// Kept to one partner per login by the app (a unique rule here would block deploys on existing data)
+  userId           String?
+  createdAt        DateTime          @default(now())
+}
+
+model Investment {
+  id              String           @id @default(cuid())
+  partnerId       String
+  partner         Partner          @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  amount          Int
+  source          String           @default("Bank Transfer")
+  notes           String           @default("")
+  date            DateTime         @default(now())
+  /// The account the money went into (or came out of, for a withdrawal)
+  accountId       String?
+  account         Account?         @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  /// Set when this capital came from the partner paying a supplier directly
+  supplierPayment SupplierPayment?
+}
+
+model Supplier {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  phone     String     @default("")
+  notes     String     @default("")
+  purchases Purchase[]
+  createdAt DateTime   @default(now())
+}
+
+/// A supplier bill. ORDERED: waiting to arrive, no stock added yet. RECEIVED: stock added.
+model Purchase {
+  id         String            @id @default(cuid())
+  supplierId String
+  supplier   Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  date       DateTime          @default(now())
+  notes      String            @default("")
+  total      Int
+  status     String            @default("ORDERED")
+  receivedAt DateTime?
+  createdBy  String            @default("")
+  items      PurchaseItem[]
+  payments   SupplierPayment[]
+  createdAt  DateTime          @default(now())
+
+  @@index([status])
+}
+
+model PurchaseItem {
+  id          String   @id @default(cuid())
+  purchaseId  String
+  purchase    Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name        String
+  quantity    Int
+  receivedQty Int      @default(0)
+  unitCost    Int
+  /// The product was created by this bill
+  isNew       Boolean  @default(false)
+}
+
+model SupplierPayment {
+  id           String      @id @default(cuid())
+  purchaseId   String
+  purchase     Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  amount       Int
+  accountId    String?
+  account      Account?    @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  partnerId    String?
+  partner      Partner?    @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  investmentId String?     @unique
+  investment   Investment? @relation(fields: [investmentId], references: [id], onDelete: SetNull)
+  date         DateTime    @default(now())
+  notes        String      @default("")
+  createdAt    DateTime    @default(now())
+}
+
+model ProfitPayout {
+  id        String   @id @default(cuid())
+  partnerId String
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  amount    Int
+  accountId String?
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  date      DateTime @default(now())
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  actorName String
+  actorRole String
+  action    String
+  target    String   @default("")
+  details   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Subscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
+}
