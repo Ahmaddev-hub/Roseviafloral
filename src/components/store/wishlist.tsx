@@ -69,6 +69,8 @@ export function useWishlist() {
 export function WishButton({ item, className }: { item: WishItem; className?: string }) {
   const { has, toggle, ready } = useWishlist();
   const on = ready && has(item.productId);
+  // Counts each save, so the heart pops (and a ring spreads) every time it is filled, not on first draw
+  const [pops, setPops] = useState(0);
   return (
     <button
       type="button"
@@ -77,11 +79,13 @@ export function WishButton({ item, className }: { item: WishItem; className?: st
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (!on) setPops((n) => n + 1);
         toggle(item);
       }}
       className={cn("flex items-center justify-center transition-colors", className)}
     >
-      <Heart size={17} strokeWidth={1.6} className={cn(on ? "fill-wine text-wine" : "text-ink")} />
+      <Heart key={pops} size={17} strokeWidth={1.6} className={cn(on ? "fill-wine text-wine" : "text-ink", pops > 0 && on && "heart-pop")} />
+      {pops > 0 && on && <span key={`r${pops}`} className="heart-ring" aria-hidden />}
     </button>
   );
 }

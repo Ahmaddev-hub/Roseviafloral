@@ -30,6 +30,8 @@ type CartCtx = {
   /** Asks the store for today's prices, since the bag keeps the price from when each item was added. */
   refreshPrices: () => Promise<void>;
   ready: boolean;
+  /** Key of the line just added, for a moment, so the bag can glow it */
+  lastAdded: string | null;
 };
 
 const Ctx = createContext<CartCtx | null>(null);
@@ -39,6 +41,8 @@ export function CartProvider({ signedIn, children }: { signedIn: boolean; childr
   const [items, setItems] = useState<CartItem[]>([]);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
+  const glow = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     try {
@@ -76,6 +80,9 @@ export function CartProvider({ signedIn, children }: { signedIn: boolean; childr
       if (found) return prev.map((i) => (i.key === key ? { ...i, quantity: Math.min(i.quantity + qty, 10) } : i));
       return [...prev, { ...item, key, quantity: qty }];
     });
+    setLastAdded(key);
+    clearTimeout(glow.current);
+    glow.current = setTimeout(() => setLastAdded(null), 1600);
     setOpen(true);
   }, []);
 
@@ -123,8 +130,9 @@ export function CartProvider({ signedIn, children }: { signedIn: boolean; childr
       reprice,
       refreshPrices,
       ready,
+      lastAdded,
     }),
-    [items, open, add, update, remove, clear, reprice, refreshPrices, ready]
+    [items, open, add, update, remove, clear, reprice, refreshPrices, ready, lastAdded]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

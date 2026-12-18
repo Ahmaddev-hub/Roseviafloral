@@ -99,7 +99,7 @@ export function ProductBuy({ product, lowStock }: Props) {
           <button className="h-12 px-3" onClick={() => setQty((q) => Math.min(Math.min(10, Math.max(product.stock, 1)), q + 1))} aria-label="Increase quantity"><Plus size={14} /></button>
         </div>
         <button onClick={handleAdd} disabled={soldOut} className="btn-dark h-12 flex-1">{soldOut ? "Sold out" : "Add to bag"}</button>
-        <WishButton item={{ productId: product.id, slug: product.slug, name: product.name, image: product.image, price: product.price }} className="h-12 w-12 rounded-full border border-line bg-white hover:border-ink" />
+        <WishButton item={{ productId: product.id, slug: product.slug, name: product.name, image: product.image, price: product.price }} className="relative h-12 w-12 rounded-full border border-line bg-white hover:border-ink" />
       </div>
       {!soldOut && product.stock <= lowStock && <p className="mt-3 text-xs text-wine">Only {product.stock} left in stock.</p>}
       <p className="mt-4 flex items-center gap-2 text-xs text-muted">

@@ -117,7 +117,7 @@ export function Header({ categories, promo, userName, menuText, phone = "" }: { 
               </span>
               <span className="text-left">
                 {menuText.cart && <span className="block text-[12px] text-muted">{menuText.cart}</span>}
-                <span className="caps block !text-[13px] text-olive">({ready ? count : 0}) items</span>
+                <span key={count} className={cn("caps block !text-[13px] text-olive", ready && count > 0 && "bag-bump")}>({ready ? count : 0}) items</span>
               </span>
             </button>
           </div>
@@ -151,7 +151,7 @@ export function Header({ categories, promo, userName, menuText, phone = "" }: { 
             <button onClick={() => setOpen(true)} aria-label="Open cart" className="relative p-2">
               <ShoppingBag size={20} strokeWidth={1.5} />
               {ready && count > 0 && (
-                <span className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-wine px-1 text-[10px] font-medium text-paper">{count}</span>
+                <span key={count} className="bag-bump absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-wine px-1 text-[10px] font-medium text-paper">{count}</span>
               )}
             </button>
           </div>

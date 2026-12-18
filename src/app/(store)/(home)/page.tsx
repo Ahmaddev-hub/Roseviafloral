@@ -7,6 +7,7 @@ import { Satin } from "@/components/store/satin";
 import { Countdown } from "@/components/store/deal-countdown";
 import { Stars } from "@/components/store/stars";
 import { Ornament, SectionTitle } from "@/components/store/ornament";
+import { HeroParallax } from "@/components/store/hero-parallax";
 import { formatPrice, productImages } from "@/lib/utils";
 
 /** Fixed so the server and browser draw the same petals */
@@ -19,7 +20,13 @@ const PETALS = [
   { left: 69, dur: 17, delay: 6, size: 0.75, drift: 50 },
   { left: 81, dur: 13, delay: 1, size: 1.05, drift: -50 },
   { left: 92, dur: 15, delay: 7, size: 0.85, drift: 30 },
+  { left: 12, dur: 20, delay: 3, size: 0.5, drift: 40 },
+  { left: 38, dur: 9, delay: 5, size: 1.5, drift: -90 },
+  { left: 63, dur: 21, delay: 9, size: 0.45, drift: -30 },
+  { left: 86, dur: 10, delay: 11, size: 1.4, drift: 70 },
 ];
+/** Size sets depth: big petals are near (soft focus), small ones far (faint) */
+const depth = (size: number) => (size >= 1.05 ? "near" : size <= 0.75 ? "far" : "");
 
 const LETTER_ORDER = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -60,16 +67,22 @@ export default async function HomePage() {
       {/* Hero: a full-width photograph that slowly settles, petals drifting down, the words rising in one by one */}
       <section className="relative isolate flex min-h-[560px] items-center justify-center overflow-hidden bg-ink text-paper md:min-h-[78vh]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={heroBg} alt={sf.hero.image ? sf.hero.imageAlt : ""} className="hero-zoom absolute inset-0 -z-20 h-full w-full object-cover" />
+        <HeroParallax>
+          <img src={heroBg} alt={sf.hero.image ? sf.hero.imageAlt : ""} className="hero-zoom h-full w-full object-cover" />
+        </HeroParallax>
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgb(52_57_47/0.5),rgb(52_57_47/0.75))]" />
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           {PETALS.map((p, i) => (
-            <span key={i} className="petal" style={{ left: `${p.left}%`, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s`, width: 14 * p.size, height: 18 * p.size, ["--drift" as string]: `${p.drift}px` }} />
+            <span key={i} className={`petal ${depth(p.size)}`} style={{ left: `${p.left}%`, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s`, width: 14 * p.size, height: 18 * p.size, ["--drift" as string]: `${p.drift}px` }} />
           ))}
         </div>
         <div className="hero-in mx-auto flex max-w-3xl flex-col items-center px-6 py-24 text-center">
           <p className="caps text-paper/85">{t.siteTagline}</p>
-          <h1 className="mt-5 font-serif text-[46px] font-normal leading-[1.05] sm:text-[64px] md:text-[84px]">{sf.hero.headline}</h1>
+          <h1 aria-label={sf.hero.headline} className="words mt-5 font-serif text-[46px] font-normal leading-[1.05] sm:text-[64px] md:text-[84px]">
+            {sf.hero.headline.split(/\s+/).filter(Boolean).map((word, i, all) => (
+              <span key={i} aria-hidden style={{ ["--w" as string]: i }}>{word}{i < all.length - 1 ? "\u00a0" : ""}</span>
+            ))}
+          </h1>
           <div className="mt-6 flex flex-col items-center">
             <Ornament light />
             <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-paper/85 md:text-[17px]">{sf.hero.desc}</p>
@@ -98,7 +111,7 @@ export default async function HomePage() {
           <div className="grid gap-6 md:grid-cols-2 md:gap-8">
             {[[heroProduct, heroA, "aspect-[4/3]"], [second, heroB, "aspect-[4/3]"]].map(([p, img, ratio], i) =>
               p && typeof p === "object" ? (
-                <Link key={i} href={`/product/${p.slug}`} className="reveal group block">
+                <Link key={i} href={`/product/${p.slug}`} className={`${i === 0 ? "reveal-left" : "reveal-right"} group block`}>
                   <div className="framed bg-sand">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {img && <img src={img as string} alt={p.name} className={`${ratio} w-full object-cover`} />}
@@ -164,7 +177,7 @@ export default async function HomePage() {
         <SectionTitle eyebrow={t.catEyebrow} title={t.catTitle} />
         <div className="no-scrollbar -mx-4 mt-10 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:mt-12 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0">
           {categories.map((cat) => (
-            <Link key={cat.id} href={`/shop?category=${cat.slug}`} className="reveal group w-[62%] shrink-0 snap-start text-center md:w-auto">
+            <Link key={cat.id} href={`/shop?category=${cat.slug}`} style={{ ["--i" as string]: categories.indexOf(cat) }} className="reveal-zoom group w-[62%] shrink-0 snap-start text-center md:w-auto">
               <div className="framed bg-sand">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={cat.image || "/ph/bouquet"} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
@@ -180,7 +193,7 @@ export default async function HomePage() {
       {/* Deal of the day */}
       {dealProduct && (
         <section className="mx-auto max-w-[1200px] px-4 md:px-8">
-          <div className="reveal grid bg-sage-soft md:grid-cols-2">
+          <div className="reveal-zoom grid bg-sage-soft md:grid-cols-2">
             <Link href={`/product/${dealProduct.slug}`} className="framed bg-sand">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={productImages(dealProduct.images)[0]} alt={dealProduct.name} className="aspect-[4/3] h-full w-full object-cover md:aspect-auto" />
@@ -208,7 +221,7 @@ export default async function HomePage() {
         <SectionTitle eyebrow={t.bestEyebrow} title={t.bestTitle} />
         <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-12 md:mt-12 md:grid-cols-4 md:gap-x-7 md:gap-y-14">
           {featured.slice(0, 8).map((p, i) => (
-            <ProductCard key={p.id} product={toCard(p, sf.deal)} currency={c} priority={i < 4} />
+            <ProductCard key={p.id} product={toCard(p, sf.deal)} currency={c} priority={i < 4} index={i % 4} />
           ))}
         </div>
         {t.bestLink && <p className="mt-12 text-center"><Link href={t.bestLinkHref} className="btn-rose">{t.bestLink}</Link></p>}
@@ -218,7 +231,7 @@ export default async function HomePage() {
       {sf.showBanners && sf.banners.length > 0 && (
         <section className="mx-auto grid max-w-[1200px] gap-6 px-4 md:grid-cols-2 md:px-8">
           {sf.banners.slice(0, 2).map((b, i) => (
-            <Link key={i} href={b.href || "/shop"} className="reveal group grid min-h-[300px] grid-cols-5 bg-peach-soft">
+            <Link key={i} href={b.href || "/shop"} className={`${i === 0 ? "reveal-left" : "reveal-right"} group grid min-h-[300px] grid-cols-5 bg-peach-soft`}>
               <div className="col-span-3 flex flex-col justify-end p-8">
                 {b.eyebrow && <p className="caps text-wine">{b.eyebrow}</p>}
                 <p className="mt-2 font-serif text-3xl leading-tight md:text-[40px]">{b.title}</p>
@@ -275,7 +288,7 @@ export default async function HomePage() {
       <section className="mx-auto max-w-[1200px] px-4 py-16 md:px-8 md:py-24">
         <SectionTitle eyebrow={t.newEyebrow} title={t.newTitle} />
         <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-12 md:mt-12 md:grid-cols-4 md:gap-x-7 md:gap-y-14">
-          {latest.map((p) => <ProductCard key={p.id} product={toCard(p, sf.deal)} currency={c} />)}
+          {latest.map((p, i) => <ProductCard key={p.id} product={toCard(p, sf.deal)} currency={c} index={i % 4} />)}
         </div>
         {t.newLink && <p className="mt-12 text-center"><Link href={t.newLinkHref} className="btn-sage">{t.newLink}</Link></p>}
       </section>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatPrice, productColors, productImages, productSizes, thumbUrl } from "@/lib/utils";
 import { WishButton } from "./wishlist";
 import { QuickView } from "./quick-view";
@@ -24,8 +24,38 @@ export type CardProduct = {
   category?: { name: string } | null;
 };
 
-export function ProductCard({ product, currency, priority }: { product: CardProduct; currency: string; priority?: boolean }) {
+/** Tilt toward the pointer, up to 4 degrees, with a soft light following it. The stylesheet only applies it on a mouse with motion allowed. */
+function useTilt() {
+  const ref = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse" || !ref.current) return;
+    const el = ref.current;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      el.classList.add("is-tilting");
+      el.style.setProperty("--ry", `${((x - 0.5) * 8).toFixed(2)}deg`);
+      el.style.setProperty("--rx", `${((0.5 - y) * 8).toFixed(2)}deg`);
+      el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+    });
+  };
+  const onPointerLeave = () => {
+    const el = ref.current;
+    cancelAnimationFrame(frame.current);
+    if (!el) return;
+    el.classList.remove("is-tilting");
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+  };
+  return { ref, onPointerMove, onPointerLeave };
+}
+
+export function ProductCard({ product, currency, priority, index = 0 }: { product: CardProduct; currency: string; priority?: boolean; index?: number }) {
   const [quick, setQuick] = useState(false);
+  const tilt = useTilt();
   const images = productImages(product.images);
   const colors = productColors(product.colors);
   const price = product.dealPrice ?? product.price;
@@ -34,8 +64,8 @@ export function ProductCard({ product, currency, priority }: { product: CardProd
   const lowStock = product.stock > 0 && product.stock <= 5;
 
   return (
-    <div className="reveal group relative">
-      <div className="framed relative bg-sand">
+    <div className="reveal-card group relative" style={{ ["--i" as string]: index }}>
+      <div ref={tilt.ref} onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave} className="framed tilt relative bg-sand">
         <Link href={`/product/${product.slug}`} className="block" tabIndex={-1} aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -49,6 +79,7 @@ export function ProductCard({ product, currency, priority }: { product: CardProd
             <img src={thumbUrl(images[1])} alt="" loading="lazy" className="absolute inset-0 aspect-[4/5] w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
           )}
         </Link>
+        <span className="sheen" aria-hidden />
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1 text-xs font-medium">
           {product.dealPrice && <span className="rounded-full bg-wine px-2.5 py-1 text-paper">Deal</span>}
           {onSale && !product.dealPrice && <span className="rounded-full bg-paper px-2.5 py-1 text-wine">{Math.round((1 - price / was!) * 100)}% off</span>}

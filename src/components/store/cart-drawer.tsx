@@ -6,9 +6,10 @@ import { useEffect } from "react";
 import { useCart } from "./cart";
 import { useStoreInfo } from "./store-context";
 import { thumbUrl } from "@/lib/utils";
+import { HairlineFigure } from "@/components/hairline-figure";
 
 export function CartDrawer() {
-  const { items, open, setOpen, update, remove, subtotal } = useCart();
+  const { items, open, setOpen, update, remove, subtotal, lastAdded } = useCart();
   const { price, shippingFee, freeShippingOver } = useStoreInfo();
 
   useEffect(() => {
@@ -24,8 +25,8 @@ export function CartDrawer() {
 
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
-      <aside className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-paper">
+      <div className="absolute inset-0 bg-ink/40 animate-[fade-in_.2s_ease-out]" onClick={() => setOpen(false)} />
+      <aside className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-paper animate-[slide-in_.3s_cubic-bezier(.2,.7,.2,1)]">
         <div className="flex h-16 items-center justify-between border-b border-line px-6">
           <p className="font-serif text-2xl">Your bag</p>
           <button onClick={() => setOpen(false)} aria-label="Close bag">
@@ -35,6 +36,7 @@ export function CartDrawer() {
 
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+            <HairlineFigure className="w-full max-w-[280px]" />
             <p className="font-serif text-3xl">Nothing here yet</p>
             <p className="text-sm text-muted">Your bag is empty. Start with our everyday favourites.</p>
             <Link href="/shop" onClick={() => setOpen(false)} className="btn-dark mt-2">
@@ -55,13 +57,13 @@ export function CartDrawer() {
                 )}
               </p>
               <div className="mt-2 h-[3px] bg-stone">
-                <div className="h-full bg-wine transition-all" style={{ width: `${progress}%` }} />
+                <div className="h-full bg-wine transition-[width] duration-700 ease-out" style={{ width: `${progress}%` }} />
               </div>
             </div>}
 
             <ul className="flex-1 divide-y divide-line overflow-y-auto px-6">
               {items.map((item) => (
-                <li key={item.key} className="flex gap-4 py-5">
+                <li key={item.key} className={`-mx-6 flex gap-4 px-6 py-5 ${item.key === lastAdded ? "line-glow" : ""}`}>
                   <Link href={`/product/${item.slug}`} onClick={() => setOpen(false)} className="w-20 shrink-0 bg-sand">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={thumbUrl(item.image)} alt={item.name} className="aspect-[4/5] w-full object-cover" />
