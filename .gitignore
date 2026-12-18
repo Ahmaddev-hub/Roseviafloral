@@ -42,3 +42,6 @@ desktop.ini
 
 # Reference videos for the design (large; keep out of git)
 *.mp4
+
+.vercel
+.env*
