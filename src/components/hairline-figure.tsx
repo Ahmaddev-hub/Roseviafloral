@@ -28,7 +28,7 @@ function loadFigure(): Promise<Figure> {
 }
 
 /** A florist's stand of empty buckets that answers the pointer: for "nothing here" moments. */
-export function HairlineFigure({ className = "" }: { className?: string }) {
+export function HairlineFigure({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
   const stage = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,5 +50,5 @@ export function HairlineFigure({ className = "" }: { className?: string }) {
     };
   }, []);
 
-  return <div ref={stage} role="img" aria-label="An empty florist's stand" className={`hairline-rosevia ${className}`} />;
+  return <div ref={stage} role="img" aria-label="An empty florist's stand" className={`hairline-rosevia ${className}`} style={style} />;
 }

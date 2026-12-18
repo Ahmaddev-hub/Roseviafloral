@@ -8,6 +8,7 @@ import { Countdown } from "@/components/store/deal-countdown";
 import { Stars } from "@/components/store/stars";
 import { Ornament, SectionTitle } from "@/components/store/ornament";
 import { HeroParallax } from "@/components/store/hero-parallax";
+import { HairlineFigure } from "@/components/hairline-figure";
 import { formatPrice, productImages } from "@/lib/utils";
 
 /** Fixed so the server and browser draw the same petals */
@@ -251,7 +252,9 @@ export default async function HomePage() {
       <section className="mt-20 bg-sage-soft md:mt-28">
         <div className="mx-auto max-w-[1200px] px-4 py-16 md:px-8 md:py-24">
           <SectionTitle eyebrow={t.storyEyebrow} title={t.storyTitle} />
-          <div className="mt-14 grid gap-10 text-center sm:grid-cols-3">
+          {/* The stand waiting for the morning's flowers; plates take the band's green so they sit on it */}
+          <HairlineFigure className="reveal-zoom mx-auto -mb-6 -mt-2 w-full max-w-[360px]" style={{ ["--hairline-plate" as string]: "var(--color-sage-soft)" }} />
+          <div className="grid gap-10 text-center sm:grid-cols-3">
             {story.map(([title, text], i) => (
               <div key={i} className="reveal flex flex-col items-center">
                 <span className="flex h-16 w-16 items-center justify-center rounded-full bg-paper font-serif text-2xl italic text-wine shadow-[0_8px_24px_-14px_rgb(52_57_47/0.5)]">{i + 1}</span>
