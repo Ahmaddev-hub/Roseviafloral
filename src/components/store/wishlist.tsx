@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Heart, X } from "lucide-react";
 import { cn, thumbUrl } from "@/lib/utils";
 import { useStoreInfo } from "./store-context";
@@ -44,13 +44,17 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   }, [items, ready]);
 
   const has = useCallback((id: string) => items.some((i) => i.productId === id), [items]);
+  // The latest list, so toggle can decide before updating: the toast must not be called inside
+  // a state updater, which React may run twice and runs while rendering
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const toggle = useCallback(
     (item: WishItem) => {
-      setItems((prev) => {
-        const exists = prev.some((i) => i.productId === item.productId);
-        toast(exists ? "Removed from wishlist" : "Saved to wishlist", { tone: exists ? "info" : "success" });
-        return exists ? prev.filter((i) => i.productId !== item.productId) : [item, ...prev];
-      });
+      const exists = itemsRef.current.some((i) => i.productId === item.productId);
+      toast(exists ? "Removed from wishlist" : "Saved to wishlist", { tone: exists ? "info" : "success" });
+      setItems((prev) =>
+        exists ? prev.filter((i) => i.productId !== item.productId) : [item, ...prev.filter((i) => i.productId !== item.productId)]
+      );
     },
     [toast]
   );
