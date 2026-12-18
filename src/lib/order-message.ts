@@ -1,6 +1,7 @@
 // Ready-made WhatsApp messages for an order: fills the template from Admin > Homepage
 // and opens WhatsApp on the customer's number with the message typed in.
 
+import { cancelNextStep, customerAsked } from "./cancel-reasons";
 import { whatsappNumber } from "./input";
 import { formatPrice } from "./utils";
 
@@ -36,6 +37,9 @@ export function fillOrderMessage(template: string, o: MessageOrder, c: MessageCo
     "{trackingNumber}": o.trackingNumber,
     "{trackingLink}": c.trackingLink,
     "{reason}": o.cancelReason || "",
+    // A cancellation the customer asked for is confirmed, not apologised for, as in the email
+    "{sorry}": o.cancelReason && customerAsked(o.cancelReason) ? "as you asked," : "we're sorry,",
+    "{nextStep}": o.cancelReason ? cancelNextStep(o.cancelReason).replace(/ to this email/g, " here") : "",
   };
   return template.replace(/\{[a-zA-Z]+\}/g, (m) => values[m] ?? m).replace(/[ \t]+/g, " ").trim();
 }

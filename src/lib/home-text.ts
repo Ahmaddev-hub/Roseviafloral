@@ -28,11 +28,11 @@ const sections = [
   },
   {
     title: "WhatsApp messages to customers",
-    desc: "Ready-made messages for the WhatsApp buttons on each order in Admin > Orders. You can still change them in WhatsApp before sending. Filled in for you: {name} {orderNumber} {total} {items} {address} {city} {storeName} {courier} {trackingNumber} {trackingLink} {reason}.",
+    desc: "Ready-made messages for the WhatsApp buttons on each order in Admin > Orders. You can still change them in WhatsApp before sending. Filled in for you: {name} {orderNumber} {total} {items} {address} {city} {storeName} {courier} {trackingNumber} {trackingLink} {reason} {sorry} {nextStep}.",
     lines: {
       waConfirm: line("Confirm order message", "Hi {name}, thank you for your order {orderNumber} from {storeName}. {items}. Total {total}, cash on delivery, to {address}, {city}. Please reply YES to confirm and we'll start arranging your flowers.", 600, { long: true }),
       waShipped: line("Order sent message", "Hi {name}, your {storeName} order {orderNumber} is on its way with {courier}. Tracking number: {trackingNumber}. Track it here: {trackingLink}", 600, { long: true }),
-      waCancelled: line("Order cancelled message", "Hi {name}, we're sorry, your {storeName} order {orderNumber} has been cancelled. Reason: {reason}. You haven't been charged. If you'd like to order again or have any questions, just reply here.", 600, { long: true }),
+      waCancelled: line("Order cancelled message", "Hi {name}, {sorry} your {storeName} order {orderNumber} has been cancelled. Reason: {reason}. {nextStep}", 600, { long: true }),
     },
   },
   {
