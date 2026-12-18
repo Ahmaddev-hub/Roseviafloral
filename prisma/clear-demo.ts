@@ -12,10 +12,10 @@ const EMAILS = ["ayesha", "sara", "hira", "bilal", "mahnoor", "usman", "zainab",
 const PHONE = "+92 300 1234567";
 const REVIEWERS = ["Ayesha K.", "Sara A.", "Hira M.", "Mahnoor A.", "Zainab H."];
 const REVIEWS = [
-  ["Finally a bra that fits", "Comfortable all day and doesn't show under fitted shirts. Ordered a second colour."],
-  ["Soft and well made", "The fabric is really soft and has held up well after many washes."],
-  ["True to size", "Fits exactly as the size guide said. Packaging was very discreet too."],
-  ["Lovely quality", "Looks more expensive than it is. Delivery took three days to Karachi."],
+  ["Absolutely beautiful", "Even prettier than the picture, and still fresh a week later. My mother loved them."],
+  ["Right on time", "Ordered at noon and they arrived the same evening, with my message written on the card."],
+  ["So fresh", "You can tell the flowers were bought that morning. Lovely wrapping too."],
+  ["Will order again", "They called to confirm the time and the rider was very polite. Great service."],
 ].map(([title, comment]) => ({ title, comment, userId: null, name: { in: REVIEWERS } }));
 const COUPONS = [
   { code: "WELCOME10", type: "PERCENTAGE", value: 10 },
@@ -23,10 +23,10 @@ const COUPONS = [
   { code: "BRIDAL500", type: "FIXED", value: 500 },
 ];
 const EXPENSES = [
-  { title: "Fabric restock — cotton & modal", amount: 42000 },
+  { title: "Fresh flowers from the morning market", amount: 42000, recipient: "Lahore Flower Market" },
   { title: "Instagram ads", amount: 12000, recipient: "Meta" },
-  { title: "TCS courier invoice", amount: 6800 },
-  { title: "Packaging boxes", amount: 3500 },
+  { title: "Delivery riders", amount: 6800, recipient: "Riders" },
+  { title: "Wrapping paper, ribbon and hat boxes", amount: 3500, recipient: "Pack Co." },
 ].map((e) => ({ ...e, loggedBy: "Store Owner" }));
 const ACCOUNTS = [
   { name: "Meezan Business", accountNumber: "****4821", balance: 185000 },
@@ -38,8 +38,8 @@ const INVESTMENTS = [
   { partner: { name: "Partner B" }, amount: 200000, notes: "Initial capital" },
 ];
 const MESSAGES = [
-  { email: "hira@example.com", subject: "Size exchange" },
-  { email: "bilal@example.com", subject: "Delivery time to Quetta" },
+  { email: "hira@example.com", subject: "Delivery time" },
+  { email: "bilal@example.com", subject: "Wedding flowers" },
 ];
 
 async function find() {
