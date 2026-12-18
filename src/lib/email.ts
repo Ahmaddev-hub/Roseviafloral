@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { after } from "next/server";
 import { noLinks, removeLinks } from "./input";
+import { cancelNextStep, customerAsked } from "./cancel-reasons";
 
 /**
  * Same delivery chain as Aura: Brevo HTTP API → Resend API → SMTP (nodemailer).
@@ -118,7 +119,7 @@ function layout(title: string, body: string) {
     <p style="margin:0 0 32px"><img src="${siteUrl()}/email-logo.png" width="139" height="32" alt="Rosévia" style="display:block;border:0;height:32px;width:139px;font-family:Georgia,serif;font-size:24px;color:#34392f"></p>
     <h1 style="font-size:20px;font-weight:600;margin:0 0 16px">${esc(title)}</h1>
     ${body}
-    <p style="margin-top:40px;font-size:12px;color:#6f7468">Rosévia</p>
+    <p style="margin-top:40px;padding-top:16px;border-top:1px solid #e6e1d5;font-size:12px;line-height:1.6;color:#6f7468">Rosévia Floral Boutique, Lahore<br><a href="${siteUrl()}" style="color:#6f7468">${esc(siteUrl().replace(/^https?:\/\//, ""))}</a></p>
   </div></body></html>`;
 }
 
@@ -135,11 +136,31 @@ export const templates = {
       html: layout("Email is working", `<p>Your shop can send emails. Order updates, sign-in codes and receipts will now reach your customers and team.</p><p style="font-size:13px;color:#6f7468">Sent ${esc(when)}.</p>`),
     };
   },
-  welcome(name: string, url: string) {
+  welcome(name: string, shopUrl: string, accountUrl: string) {
+    const perks = [
+      "Track every order from the moment we confirm it to the moment it's delivered",
+      "Check out faster, with your details already filled in",
+      "See your past orders, so sending the same bouquet again is easy",
+    ];
     return {
-      subject: "Welcome to Rosévia",
-      text: `Hi ${name}, your account is ready. You can follow your orders and check out faster from now on. Start here: ${url}`,
-      html: layout(`Welcome, ${name}`, `<p>Your account is ready. You can follow your orders and check out faster from now on.</p>${button(url, "Visit the shop")}`),
+      subject: `Welcome to Rosévia, ${name}`,
+      text: `Hi ${name},\n\nYour Rosévia account is ready. With it you can:\n\n${perks.map((p) => `- ${p}`).join("\n")}\n\nEvery bouquet is made to order by our florists from flowers bought fresh that morning, and we deliver across Lahore.\n\nStart browsing: ${shopUrl}\nYour account: ${accountUrl}\n\nQuestions? Just reply to this email.`,
+      html: layout(`Welcome, ${name}`, `<p>Your Rosévia account is ready. With it you can:</p>
+        <ul style="padding-left:18px;line-height:1.6">${perks.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+        <p>Every bouquet is made to order by our florists from flowers bought fresh that morning, and we deliver across Lahore.</p>
+        ${button(shopUrl, "Start browsing")}
+        <p style="font-size:14px"><a href="${esc(accountUrl)}" style="color:#34392f">Go to your account</a></p>
+        <p style="font-size:14px;color:#6f7468">Questions? Just reply to this email.</p>`),
+    };
+  },
+  newSignIn(m: { name: string; device: string; when: string; resetUrl: string }) {
+    return {
+      subject: "New sign-in to your Rosévia account",
+      text: `Hi ${m.name},\n\nYour Rosévia account was just signed in to on ${m.device}, ${m.when}.\n\nIf this was you, there's nothing to do.\n\nIf it wasn't you, choose a new password straight away. That signs out every other device: ${m.resetUrl}`,
+      html: layout("New sign-in to your account", `<p>Hi ${esc(m.name)},</p><p>Your Rosévia account was just signed in to on a new device:</p>
+        <p style="background:#fff;border:1px solid #e6e1d5;padding:12px 16px">${esc(m.device)}<br><span style="font-size:13px;color:#6f7468">${esc(m.when)}</span></p>
+        <p>If this was you, there's nothing to do.</p>
+        <p>If it wasn't you, choose a new password straight away. That signs out every other device.</p>${button(m.resetUrl, "Choose a new password")}`),
     };
   },
   // Sent instead of a sign-up code, so the website itself never reveals who has an account
@@ -230,8 +251,8 @@ export const templates = {
   otp(name: string, code: string) {
     return {
       subject: `${code} is your Rosévia verification code`,
-      text: `Hi ${name}, your Rosévia verification code is ${code}. It expires in 10 minutes. If you didn't request this, ignore this email.`,
-      html: layout("Verify your email", `<p>Hi ${esc(name)}, use this code to finish creating your account:</p>
+      text: `Hi ${name},\n\nThanks for signing up to Rosévia. To finish creating your account, enter this code on the sign-up page:\n\n${code}\n\nIt expires in 10 minutes. If you didn't try to sign up, you can ignore this email and no account will be made.`,
+      html: layout("Confirm your email", `<p>Hi ${esc(name)}, thanks for signing up to Rosévia. To finish creating your account, enter this code on the sign-up page:</p>
         <p style="font-size:32px;letter-spacing:8px;font-weight:600;background:#fff;border:1px solid #e6e1d5;padding:16px;text-align:center">${code}</p>
         <p style="font-size:13px;color:#6f7468">It expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`),
     };
@@ -402,14 +423,17 @@ Only you can change or remove this account once it's set up.`,
           <p style="background:#eef4e6;padding:12px 16px;font-size:14px"><strong>Keep them fresh longer:</strong> trim the stems at an angle, use clean water and change it every two days, and keep them out of direct sun.</p>${view}${contactHtml}`;
         break;
       case "CANCELLED": {
+        const asked = customerAsked(o.reason ?? "");
+        const next = cancelNextStep(o.reason ?? "");
         const money = o.wasPaid
           ? `You had already paid ${o.wasPaid}. We'll contact you to arrange your refund.`
           : "You haven't been charged anything, as the order was cash on delivery.";
         subject = `Order ${ref} has been cancelled`;
         title = "Your order has been cancelled";
-        text = `Hi ${o.name}, we're sorry, your order ${ref} has been cancelled.${o.reason ? `\n\nReason: ${o.reason}` : ""}\n\n${money}${itemsText}\n\nIf this wasn't expected, or you'd like to place it again, we'll help.${contactText}\n\nShop again: ${o.shopUrl}`;
-        html = `<p>Hi ${esc(o.name)},</p><p>We're sorry, your order <strong>${ref}</strong> has been cancelled.</p>${o.reason ? reasonBox(o.reason) : ""}<p>${esc(money)}</p>${itemsHtml}
-          <p>If this wasn't expected, or you'd like to place it again, just reply to this email and we'll help.</p>${button(o.shopUrl, "Shop again")}${contactHtml}`;
+        const lead = asked ? `your order ${ref} has been cancelled, as you asked.` : `we're sorry, but your order ${ref} has been cancelled.`;
+        text = `Hi ${o.name}, ${lead}${o.reason ? `\n\nReason: ${o.reason}` : ""}\n\n${next}\n\n${money}${itemsText}${contactText}\n\nShop again: ${o.shopUrl}`;
+        html = `<p>Hi ${esc(o.name)},</p><p>${asked ? `Your order <strong>${ref}</strong> has been cancelled, as you asked.` : `We're sorry, but your order <strong>${ref}</strong> has been cancelled.`}</p>${o.reason ? reasonBox(o.reason) : ""}<p>${esc(next)}</p><p>${esc(money)}</p>${itemsHtml}
+          ${button(o.shopUrl, "Shop again")}${contactHtml}`;
         break;
       }
       default:

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => fn() }));
 import { templates } from "@/lib/email";
-import { cancelReasonText, CANCEL_REASON_MAX } from "@/lib/cancel-reasons";
+import { CANCEL_REASONS, cancelNextStep, cancelReasonText, CANCEL_REASON_MAX } from "@/lib/cancel-reasons";
 import { fillOrderMessage } from "@/lib/order-message";
 
 const base = {
@@ -20,7 +20,34 @@ describe("cancellation reason", () => {
   });
 });
 
+describe("cancellation next step", () => {
+  it("every ready-made reason has its own next step for the customer", () => {
+    const steps = CANCEL_REASONS.map((r) => cancelNextStep(r));
+    for (const s of steps) expect(s.length).toBeGreaterThan(20);
+    expect(new Set(steps).size).toBe(CANCEL_REASONS.length);
+  });
+
+  it("matches a reason that has a note added to it", () => {
+    expect(cancelNextStep(cancelReasonText(CANCEL_REASONS[0], "The peonies are out of season"))).toBe(cancelNextStep(CANCEL_REASONS[0]));
+  });
+
+  it("a reason typed by hand gets the general offer to help", () => {
+    expect(cancelNextStep("Roses weren't fresh enough today")).toContain("reply");
+  });
+});
+
 describe("order status emails", () => {
+  it("a cancellation says what happens next for that reason", () => {
+    const m = templates.orderStatus({ ...base, status: "CANCELLED", reason: CANCEL_REASONS[0] });
+    expect(m.text).toContain(cancelNextStep(CANCEL_REASONS[0]));
+  });
+
+  it("a cancellation the customer asked for confirms it instead of apologising", () => {
+    const m = templates.orderStatus({ ...base, status: "CANCELLED", reason: "You asked us to cancel it" });
+    expect(m.text).not.toContain("sorry");
+    expect(m.text).toContain("as you asked");
+  });
+
   it("a cancellation tells the customer why, about money, and how to reach us", () => {
     const m = templates.orderStatus({ ...base, status: "CANCELLED", reason: "We can't deliver to that address yet" });
     expect(m.subject).toBe("Order RV-1042 has been cancelled");

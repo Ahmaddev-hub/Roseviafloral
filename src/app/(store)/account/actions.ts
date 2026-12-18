@@ -10,7 +10,8 @@ import { createSession, destroySession, knownDevice, requireCustomer } from "@/l
 import { limit, limitAccount, limitShared } from "@/lib/rate-limit";
 import { generateToken, passwordError, sha256, safeEqualHex } from "@/lib/security";
 import { emailSchema, fd, firstError, loginSchema, otpSchema, profileSchema, registerSchema, resetSchema } from "@/lib/validation";
-import { sendEmail, sendEmailLater, siteUrl, templates } from "@/lib/email";
+import { emailTime, sendEmail, sendEmailLater, siteUrl, templates } from "@/lib/email";
+import { deviceName } from "@/lib/admin-code";
 import { firstName } from "@/lib/input";
 import { pendingSignup, saveSignup, signupCodeHash, signupEmail, takeSignup } from "@/lib/signup";
 
@@ -80,7 +81,7 @@ export async function verifyOtp(_: AuthState, f: FormData): Promise<AuthState> {
   if (!user) return wrong;
 
   await createSession("customer", user);
-  sendEmailLater({ to: user.email, ...templates.welcome(firstName(user.name), `${siteUrl()}/shop`) });
+  sendEmailLater({ to: user.email, ...templates.welcome(firstName(user.name), `${siteUrl()}/shop`, `${siteUrl()}/account`) });
   redirect(safeNext(f.get("next")) === "/account" ? "/account?welcome=1" : safeNext(f.get("next")));
 }
 
@@ -121,8 +122,13 @@ export async function login(_: AuthState, f: FormData): Promise<AuthState> {
     redirect(`/account/verify?email=${encodeURIComponent(email)}`);
   }
 
+  // A browser that hasn't signed in to this account before gets an alert email; the first sign-in after sign-up doesn't
+  const newDevice = !(await knownDevice("customer", user)) && !!user.lastLoginAt;
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await createSession("customer", user);
+  if (newDevice) {
+    sendEmailLater({ to: user.email, ...templates.newSignIn({ name: firstName(user.name), device: await deviceName(), when: emailTime(), resetUrl: `${siteUrl()}/account/forgot` }) });
+  }
   redirect(safeNext(f.get("next")));
 }
 

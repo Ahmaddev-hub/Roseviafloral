@@ -153,7 +153,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </ul>
               </>
             ) : (
-              <p className="mt-4 text-sm text-muted">No reviews yet. Be the first to share how it fits.</p>
+              <p className="mt-4 text-sm text-muted">No reviews yet. Be the first to share how yours arrived.</p>
             )}
             <div className="mt-8">
               {alreadyReviewed ? (

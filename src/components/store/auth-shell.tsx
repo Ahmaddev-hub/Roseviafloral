@@ -7,7 +7,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
       <div className="hidden flex-col justify-between gap-12 bg-ink p-10 text-paper md:flex">
         <Logo className="h-7 self-start" />
         <div>
-          <p className="font-serif text-5xl leading-[1.02]">Your fit and your orders, kept in one place.</p>
+          <p className="font-serif text-5xl leading-[1.02]">Your orders and favourite flowers, kept in one place.</p>
           <ul className="mt-8 space-y-3 border-t border-paper/20 pt-6 text-[15px] text-paper/75">
             <li>Track every order without digging for the number</li>
             <li>Check out faster with your saved address</li>
